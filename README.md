@@ -147,7 +147,7 @@ The Linux/Unix command reference you actually use
 | `parallel -j+0 'cmd {}' ::: a b c` | GNU parallel |
 
 ---
-Maintained by [aixisstudio](https://github.com/aixisstudio) — author of [Snitch](https://github.com/aixisstudio/Snitch), the open-source application firewall.
+Maintained by [aixisstudio](https://github.com/aixisstudio) — author of [Wiretap](https://github.com/aixisstudio/Wiretap), the open-source application firewall.
 
 ## License
 
