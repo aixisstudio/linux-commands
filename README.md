@@ -1,154 +1,145 @@
 # Linux Commands
 
-**English** | [Français](README.fr.md) | [Español](README.es.md) | [中文](README.zh-CN.md) | [日本語](README.ja.md) | [Русский](README.ru.md)
+**English** | [Francais](README.fr.md) | [Espanol](README.es.md) | [Chinese](README.zh-CN.md) | [Japanese](README.ja.md) | [Russian](README.ru.md)
 
-The Linux/Unix command reference you actually use
+The command reference people actually use - organized by task, with the non-obvious invocations that save you at 2am. Not a man-page dump: every entry shows the form you will actually type.
 
-## 🗂️ Files & Navigation
+## Files and directories
 
-| Command | Usage |
-|---|---|
-| `ls -lah` | List with sizes & hidden files |
-| `find . -name "*.log" -mtime +30` | Files by name & age |
-| `fd pattern` | Modern fast `find` |
-| `du -sh */ | sort -rh` | Biggest directories first |
-| `rsync -avh --progress src/ dst/` | Faithful copy with progress |
-| `ln -s target link` | Symlink |
+| Task | Command | Why this form |
+|------|---------|---------------|
+| Find files by name anywhere | `find / -name "*.log" 2>/dev/null` | stderr silenced - permission noise hides results |
+| Find large files eating disk | `find / -type f -size +500M -exec ls -lh {} \; 2>/dev/null` | exec with ls shows sizes inline |
+| Find files modified in last hour | `find . -type f -mmin -60` | mmin beats parsing ls output |
+| Disk usage by directory, sorted | `du -h --max-depth=1 . | sort -hr` | the one-liner everyone googles |
+| Which process fills the disk | `lsof +L1` | deleted-but-open files invisible to du |
+| Tree view without tree | `find . -type d | sed 's/[^/]*\//  /g'` | works on barebones systems |
+| Copy with progress | `rsync -avh --progress src/ dst/` | trailing slash matters: contents vs dir |
+| Safe mass rename | `for f in *.jpeg; do mv "$f" "${f%.jpeg}.jpg"; done` | parameter expansion, no external tools |
 
-## 📝 Text Processing
+## Text processing - the awk/sed/grep that matters
 
-| Command | Usage |
-|---|---|
-| `grep -rn "pattern" .` | Recursive search |
-| `rg "pattern"` | ripgrep — instant, respects .gitignore |
-| `sed -i 's/old/new/g' file` | In-place replace |
-| `awk '{print $2}'` | Column extraction |
-| `cut -d: -f1 /etc/passwd` | Field split |
-| `sort | uniq -c | sort -rn` | Frequency count |
-| `jq '.key'` | JSON query |
-| `xargs -P8 -n1 cmd` | Parallel command per line |
+```
+# Extract the 4th column of only the lines matching ERROR:
+grep ERROR app.log | awk '{print $4}'
 
-## 🌐 Network
+# Sum a column of numbers (total bytes in a log):
+awk '{sum+=$10} END {print sum}' access.log
 
-| Command | Usage |
-|---|---|
-| `ss -tulpn` | Listening ports + processes |
-| `curl -sI url` | Headers only |
-| `curl -w '%{time_total}\n' -o /dev/null -s url` | Request timing |
-| `scp file user@host:/path` | Copy over SSH |
-| `ssh -L 8080:localhost:80 host` | Local port forward |
-| `tcpdump -i any -n host x` | Packet capture |
-| `mtr host` | Live traceroute |
+# Print lines between two patterns (a config block):
+sed -n '/^\[database\]/,/^\[/p' config.ini
 
-## ⚙️ Processes
+# Count occurrences, sorted by frequency:
+grep -oE 'user_id=[0-9]+' app.log | sort | uniq -c | sort -rn | head
 
-| Command | Usage |
-|---|---|
-| `ps aux | grep proc` | Find a process |
-| `htop` / `btop` | Interactive monitor |
-| `kill -9 PID` | Force kill |
-| `lsof -p PID` | Files a process holds open |
-| `nohup cmd &` | Survive logout |
-| `systemctl status svc` | Service state |
+# Remove duplicate lines WITHOUT sorting (preserve order):
+awk '!seen[$0]++' file.txt
 
-## 💾 Disk & System
+# In-place edit with backup:
+sed -i.bak 's/old-host/new-host/g' *.conf
 
-| Command | Usage |
-|---|---|
-| `df -h` | Filesystem usage |
-| `free -h` | Memory |
-| `uname -a` | Kernel info |
-| `dmesg | tail` | Kernel messages |
-| `lsblk` | Block devices |
-| `mount | column -t` | Mounted filesystems |
+# Everything after the last colon:
+echo "a:b:c" | awk -F: '{print $NF}'
+```
 
-## 🔐 Permissions
+## Processes
 
-| Command | Usage |
-|---|---|
-| `chmod 755 file` | rwx for owner, rx for others |
-| `chown user:group file` | Ownership |
-| `sudo !!` | Re-run last command as root |
-| `visudo` | Safe sudoers editing |
+| Task | Command |
+|------|---------|
+| What is eating CPU right now | `ps aux --sort=-%cpu \| head -10` |
+| Kill by name pattern, safely | `pkill -f "python worker.py"` (check with `pgrep -af` first) |
+| Full process tree of a PID | `pstree -p PID` |
+| What is process N doing | `strace -p N` (the truth serum) |
+| Which binary is really running | `readlink /proc/PID/exe` |
+| Environment of a running process | `cat /proc/PID/environ \| tr '\0' '\n'` |
 
-## 📦 Archives
+## Network
 
-| Command | Usage |
-|---|---|
-| `tar -xzf f.tar.gz` | Extract |
-| `tar -czf out.tar.gz dir/` | Create |
-| `zip -r out.zip dir/` | Zip |
-| `7z x f.7z` | 7-Zip extract |
+```
+# Who is listening on what:
+ss -tlnp                                  # TCP listeners + process
+ss -ulnp                                  # UDP listeners
 
-## ⚡ Productivity
+# Every established connection, no DNS resolution lag:
+ss -tn state established
 
-| Command | Usage |
-|---|---|
-| `Ctrl-R` | Fuzzy history search |
-| `!!` | Repeat last command |
-| `!$` | Last argument |
-| `alias ll='ls -lah'` | Aliases live in ~/.bashrc |
-| `tldr cmd` | Practical man pages |
-| `bat file` | cat with wings |
-| `watch -n2 cmd` | Run every 2s |
+# Which process owns port 8080:
+sudo lsof -i :8080
 
-## 🧰 Disk & Files (extras)
+# Watch connections appear in real time:
+watch -n1 'ss -tn state established'
 
-| Command | What |
-|---|---|
-| `ncdu` | Interactive disk-usage browser |
-| `tree -L 2` | Directory tree |
-| `fdupes -r dir` | Find duplicates |
-| `stat file` | Full metadata |
+# DNS debugging that bypasses the local resolver cache:
+dig example.com @1.1.1.1 +short
+dig -x 8.8.8.8                            # reverse lookup
+cat /etc/resolv.conf                      # what the system actually uses
 
-## 🔒 Permissions & Ownership (extras)
+# Is it the network or the app?
+curl -v --max-time 5 https://endpoint     # verbose handshake timing
+mtr --report-wide target.com              # per-hop loss, better than traceroute
 
-| Command | What |
-|---|---|
-| `chmod g+s dir` | Sticky group inheritance |
-| `getfacl file` | Fine-grained ACLs |
-| `chattr +i file` | Make immutable (root even can't edit) |
-| `umask 022` | Default permission mask |
+# Capture like a professional:
+sudo tcpdump -i any -n port 443 -c 50     # no DNS resolution, 50 packets
+sudo tcpdump -i eth0 -w capture.pcap      # to file for Wireshark
+```
 
-## 🐛 Debugging & Observability
+## Permissions and ownership
 
-| Command | What |
-|---|---|
-| `strace -c cmd` | Syscall summary — where time goes |
-| `ltrace cmd` | Library-call trace |
-| `perf top` | CPU hot spots live |
-| `journalctl -fu svc` | Follow service logs |
-| `dmesg -w` | Watch kernel messages |
+```
+# The permission arithmetic that confuses everyone:
+chmod 640 file        # owner rw, group r, other nothing
+chmod u+x script.sh   # just add execute for owner - no octal needed
 
-## 📦 Packages
+# Fix a whole tree correctly (dirs need x, files do not):
+find . -type d -exec chmod 755 {} \;
+find . -type f -exec chmod 644 {} \;
 
-| Distro | Command |
-|---|---|
-| Debian/Ubuntu | `apt search`, `apt show`, `dpkg -L pkg` |
-| Fedora | `dnf list installed`, `dnf provides file` |
-| Arch | `pacman -Ss`, `pacman -Ql pkg` |
-| macOS | `brew info`, `brew services list` |
+# Who owns what in this mess:
+ls -la | awk '{print $3}' | sort | uniq -c
 
-## ⏰ Scheduling
+# Sticky bit for shared dirs (users delete only their own files):
+chmod +t /shared
+```
 
-| Command | What |
-|---|---|
-| `crontab -e` | Edit cron jobs |
-| `at now +1 hour` | One-shot delayed task |
-| `systemd-run --on-calendar="Mon 09:00"` | systemd timer |
-| `sleep 300 && cmd &` | Poor-man's scheduler |
+## System state
 
-## 🧵 Parallelism
+```
+# Why is this machine slow - the 10-second triage:
+uptime                # load average vs core count
+free -h               # memory: look at available, not free
+df -h                 # full disks cause weirdness everywhere
+dmesg -T | tail -20   # hardware errors, OOM kills
 
-| Command | What |
-|---|---|
-| `cmd1 & cmd2 & wait` | Background + wait |
-| `xargs -P8 -n100 cmd` | Parallel batching |
-| `parallel -j+0 'cmd {}' ::: a b c` | GNU parallel |
+# OOM killer strikes:
+dmesg -T | grep -i "killed process"
 
----
-Maintained by [aixisstudio](https://github.com/aixisstudio) — author of [Wiretap](https://github.com/aixisstudio/Wiretap), the open-source application firewall.
+# Systemd reality check:
+systemctl status servicename
+journalctl -u servicename --since "1 hour ago" --no-pager
+journalctl -f -u servicename          # tail the logs live
+systemctl list-units --failed
 
-## License
+# Boot performance archaeology:
+systemd-analyze blame | head
+```
 
-MIT
+## The meta-commands
+
+```
+# The command you ran last Tuesday with "export" in it:
+history | grep export
+Ctrl-R then type fragments              # reverse search - learn this one
+
+# Rerun the previous command as root:
+sudo !!
+
+# The argument of the previous command:
+mkdir /tmp/test && cd !$
+
+# Explain any command before running it:
+# paste it into explainshell.com - or read: man -k keyword
+```
+
+## Honest advice
+
+The 20 commands above the fold cover 95% of real work. The mastery is not in knowing more commands - it is in knowing what these actually do when piped together. Type them until they are muscle memory; reading references is for everything else.
